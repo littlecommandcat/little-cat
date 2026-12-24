@@ -7,13 +7,74 @@ interface Props {
     title: string;
     description: string;
     styles?: string[];
+    noindex?: boolean;
 }
 
-const { title, description, styles = [] } = Astro.props;
+const { title, description, styles = [], noindex = false } = Astro.props;
 
 const site = Astro.site ?? Astro.url;
 const image = new URL("/img/cat-christmas.png", site);
 const url = new URL(Astro.url.pathname, site).href;
+const home = new URL("/", site).href;
+const isHome = Astro.url.pathname === "/";
+const siteName = "小喵喵 Discord Bot";
+
+const graph: Record<string, unknown>[] = [
+    {
+        "@type": "WebSite",
+        "@id": `${home}#website`,
+        url: home,
+        name: siteName,
+        alternateName: ["小喵喵", "littlecommandcat"],
+        inLanguage: "zh-TW",
+        publisher: { "@id": `${home}#organization` },
+    },
+    {
+        "@type": "Organization",
+        "@id": `${home}#organization`,
+        name: "小喵喵",
+        url: home,
+        logo: image.href,
+        email: "support@cmdcat.com",
+        sameAs: ["https://github.com/littlecommandcat", "https://dc.cmdcat.com"],
+    },
+    {
+        "@type": "WebPage",
+        "@id": `${url}#webpage`,
+        url,
+        name: title,
+        description,
+        inLanguage: "zh-TW",
+        isPartOf: { "@id": `${home}#website` },
+        primaryImageOfPage: image.href,
+    },
+];
+
+if (isHome) {
+    graph.push({
+        "@type": "SoftwareApplication",
+        "@id": `${home}#app`,
+        name: "小喵喵",
+        description,
+        url: home,
+        image: image.href,
+        applicationCategory: "CommunicationApplication",
+        operatingSystem: "Discord",
+        inLanguage: "zh-TW",
+        offers: { "@type": "Offer", price: "0", priceCurrency: "TWD" },
+        publisher: { "@id": `${home}#organization` },
+    });
+} else {
+    graph.push({
+        "@type": "BreadcrumbList",
+        itemListElement: [
+            { "@type": "ListItem", position: 1, name: "小喵喵", item: home },
+            { "@type": "ListItem", position: 2, name: title.split(/\s*[|｜]\s*/)[0], item: url },
+        ],
+    });
+}
+
+const jsonLd = JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
 
 const payload = JSON.stringify({
     component: {
@@ -89,11 +150,26 @@ if (new TextEncoder().encode(payload).byteLength > 3000) {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#eaf5ff" />
+    <title>{title}</title>
     <meta name="description" content={description} />
+    <meta name="robots" content={noindex ? "noindex, follow" : "index, follow, max-image-preview:large, max-snippet:-1"} />
+    {!noindex && <link rel="canonical" href={url} />}
+    <meta property="og:site_name" content={siteName} />
+    <meta property="og:locale" content="zh_TW" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={url} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:type" content="website" />
     <meta property="og:image" content={image.href} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="279" />
+    <meta property="og:image:height" content="279" />
+    <meta property="og:image:alt" content="小喵喵 Discord Bot" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={image.href} />
+    {!noindex && <script is:inline type="application/ld+json" set:html={jsonLd} />}
     <script
       is:inline
       id="discord:component-embed"
@@ -101,10 +177,11 @@ if (new TextEncoder().encode(payload).byteLength > 3000) {
       set:html={payload}
     />
     <link rel="icon" href="/img/cat-christmas.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/img/cat-christmas.png" />
+    <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
     {[baseStyles, ...styles, responsiveStyles, themeStyles].map((href) => (
       <link rel="stylesheet" href={href} />
     ))}
-    <title>{title}</title>
   </head>
   <body>
     <slot />
